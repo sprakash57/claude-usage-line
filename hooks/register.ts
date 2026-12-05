@@ -1,6 +1,6 @@
 import type { EngineInterface, PluginOptions, Register } from 'claude-code'
 import { check, emptyAlerts } from './lib/alerts'
-import { asked, count, emptyAttention, needsPerson, settled } from './lib/attention'
+import { agentEnded, asked, count, emptyAttention, needsPerson, prune as pruneAttention, settled } from './lib/attention'
 import { cacheTtlMs, evaluateCache, evaluateLoaded } from './lib/extras'
 import { emptyTrack, sample, turnsLeft } from './lib/forecast'
 import { line, wallText } from './lib/format'
@@ -146,8 +146,15 @@ async function prune($: EngineInterface) {
   await Promise.all(staleKeys(keys, now).map(k => $.store.delete(k)))
 }
 
+// a failed list keeps the count as it was; the next minute tries again
+async function reconcile($: EngineInterface) {
+  if (count(s.attention) === 0) return
+  const agents = await $.agent.list().catch(() => undefined)
+  if (agents) s.attention = pruneAttention(s.attention, agents)
+}
+
 function tick($: EngineInterface) {
-  void redraw($, false)
+  return reconcile($).then(() => redraw($, false))
 }
 
 export const register: Register = (on, options) => {
@@ -179,6 +186,7 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
+    if (e.agentId) s.attention = agentEnded(s.attention, e.agentId)
     await redraw($, !e.agentId)
     return result
   })

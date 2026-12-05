@@ -55,7 +55,7 @@ Task 0 spike ✔
 
 ### Phase 1: Count
 - [x] Task 1: `⚠ N need you` segment, driven by `tool.check` asks
-- [ ] Task 2: Safety net so the count never sticks
+- [x] Task 2: Safety net so the count never sticks
 
 ### Checkpoint A
 - [ ] `bun run test` and `bun run typecheck` pass
@@ -85,7 +85,8 @@ See "Spike findings" below.
 **Files:** `hooks/lib/attention.ts`, `spec/attention.spec.ts`, `hooks/lib/format.ts`, `spec/format.spec.ts`, `hooks/register.ts`, `tests/register.test.ts`
 **Scope:** M
 
-### Task 2: Safety net so the count never sticks
+### Task 2: Safety net so the count never sticks ✔
+**Done:** `$.agent.list()` is only asked on the minute tick while something is waiting, so an idle session makes no extra calls.
 **Description:** `agentEnded(state, agentId)` drops all of an agent's pending prompts; call it on `turn.complete` with that `agentId`. On the existing 60 s tick, `prune(state, live)` drops agents missing from `$.agent.list()` or whose status is `completed/failed/killed`.
 **Acceptance criteria:**
 - [ ] A killed agent stops counting within one tick

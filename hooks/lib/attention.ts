@@ -29,3 +29,21 @@ export const settled = (s: Attention, toolUseId: string): Attention => {
 
 // agents, not prompts: two prompts from one agent are one agent waiting
 export const count = (s: Attention) => new Set(Object.values(s.pending)).size
+
+const keep = (s: Attention, ok: (agentId: string) => boolean): Attention => {
+  const entries = Object.entries(s.pending)
+  const kept = entries.filter(([, agentId]) => ok(agentId))
+  return kept.length === entries.length ? s : { pending: Object.fromEntries(kept) }
+}
+
+// an agent whose turn ended waits on nothing, whatever its calls reported
+export const agentEnded = (s: Attention, agentId: string) => keep(s, id => id !== agentId)
+
+const ENDED = new Set(['completed', 'failed', 'killed'])
+
+// against `$.agent.list()`: a call that never settled (a kill mid-prompt)
+// must not keep its agent counted once the agent is gone or ended
+export const prune = (s: Attention, agents: readonly { id: string; status: string }[]) => {
+  const live = new Set(agents.filter(a => !ENDED.has(a.status)).map(a => a.id))
+  return keep(s, id => live.has(id))
+}

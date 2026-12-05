@@ -261,3 +261,46 @@ test("the session's own prompt never counts, and the verdict passes through unch
   expect(lines.filter(l => l?.includes('need'))).toHaveLength(1)
   expect(lines.at(-1)).toContain('⚠ 1 agent needs you')
 })
+
+test("a subagent's ended turn clears its prompt", async ($, on) => {
+  mock.clock(on, { now: NOW })
+  mock.store(on)
+  const { lines } = engine(on, () => ({}))
+  verdict(on)
+  on('turn.complete', () => ({ text: '' }))
+  await $.session.start(start)
+  await $.tool.check(prompt('a1', 'tu1'))
+  expect(lines.at(-1)).toContain('⚠ 1 agent needs you')
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: true, turnId: 't', reason: 'aborted', agentId: 'a1' })
+  expect(lines.at(-1)).not.toContain('needs you')
+})
+
+test('a killed agent stops counting by the next minute', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.store(on)
+  const { lines } = engine(on, () => ({}))
+  verdict(on)
+  let status = 'running'
+  on('agent.list', () => ({ value: [{ id: 'a1', status, type: 'general-purpose' }] as never }))
+  await $.session.start(start)
+  await $.tool.check(prompt('a1', 'tu1'))
+  await clock.advance(MIN)
+  expect(lines.at(-1)).toContain('⚠ 1 agent needs you')
+  status = 'killed'
+  await clock.advance(MIN)
+  expect(lines.at(-1)).not.toContain('needs you')
+})
+
+test('a failing agent list keeps the count and the line', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.store(on)
+  const { lines } = engine(on, () => ({}))
+  verdict(on)
+  on('agent.list', () => {
+    throw new Error('boom')
+  })
+  await $.session.start(start)
+  await $.tool.check(prompt('a1', 'tu1'))
+  await clock.advance(MIN)
+  expect(lines.at(-1)).toBe('⚪ 5h – · ⚪ wk – · ⚪ compact – · ⚠ 1 agent needs you · ⚪ cache –')
+})

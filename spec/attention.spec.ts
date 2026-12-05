@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { asked, count, emptyAttention, needsPerson, settled } from '../hooks/lib/attention'
+import { agentEnded, asked, count, emptyAttention, needsPerson, prune, settled } from '../hooks/lib/attention'
 
 // a subagent's Bash call as tool.check carries it in a session (spike, 2026-11-25)
 const check = { tool: 'Bash', agentId: 'a8aab849f8d3dfd21', tool_use_id: 'toolu_01X', approver: 'person' } as const
@@ -50,5 +50,32 @@ describe('count', () => {
   test('settling a call that never waited changes nothing', () => {
     const s = asked(emptyAttention(), 'tu1', 'a1')
     expect(settled(s, 'other')).toBe(s)
+  })
+})
+
+describe('safety net', () => {
+  test("an agent's ended turn clears all of its prompts and no one else's", () => {
+    let s = asked(asked(asked(emptyAttention(), 'tu1', 'a1'), 'tu2', 'a1'), 'tu3', 'a2')
+    s = agentEnded(s, 'a1')
+    expect(s.pending).toEqual({ tu3: 'a2' })
+  })
+
+  test('agents that ended or left the list stop counting; live ones stay', () => {
+    let s = asked(emptyAttention(), 'tu1', 'running')
+    s = asked(s, 'tu2', 'killed')
+    s = asked(s, 'tu3', 'gone')
+    s = asked(s, 'tu4', 'failed')
+    s = prune(s, [
+      { id: 'running', status: 'running' },
+      { id: 'killed', status: 'killed' },
+      { id: 'failed', status: 'failed' },
+    ])
+    expect(s.pending).toEqual({ tu1: 'running' })
+  })
+
+  test('nothing to drop leaves the state as it was', () => {
+    const s = asked(emptyAttention(), 'tu1', 'a1')
+    expect(prune(s, [{ id: 'a1', status: 'waiting' }])).toBe(s)
+    expect(agentEnded(s, 'other')).toBe(s)
   })
 })
