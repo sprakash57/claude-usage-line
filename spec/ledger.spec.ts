@@ -19,4 +19,7 @@ describe('ledger (AC16)', () => {
     const keys = [spendKey('2026-10-20', 'a'), spendKey('2026-10-21', 'b'), spendKey('2026-10-28', 'c'), 'other']
     expect(staleKeys(keys, now)).toEqual(['spend:2026-10-20:a'])
   })
+  test("pruning old spend leaves other sessions' waiting marks alone", () => {
+    expect(staleKeys(['wait:sess-1', 'wait:2020-01-01'], now)).toEqual([])
+  })
 })

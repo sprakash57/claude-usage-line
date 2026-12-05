@@ -15,9 +15,14 @@ const week = (percentUsed = 11, resetsAt = at(13, 43, 32)) => ({ kind: 'seven_da
 
 describe('line', () => {
   test('every number has its own light, in a fixed order', () => {
-    expect(show({ rateLimits: [five(), week()] })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% ↓32 · 🟢 compact 6%')
+    expect(show({ rateLimits: [five(), week()] })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% · 🟢 compact 6%')
     // order holds whatever order the readings come in
-    expect(show({ rateLimits: [week(), five()] })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% ↓32 · 🟢 compact 6%')
+    expect(show({ rateLimits: [week(), five()] })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% · 🟢 compact 6%')
+  })
+
+  test("the week shows no pace arrow: nobody spends a week evenly", () => {
+    // 75% used with 4 days to go is 32 points ahead, yet nothing is drawn
+    expect(show({ rateLimits: [five(), week(75)] })).toBe('🟢 5h 5% ↓29 · 🟡 wk 75% · resets Sun 13:43 · 🟢 compact 6%')
   })
 
   test('unknown before the first response', () => {
@@ -28,12 +33,12 @@ describe('line', () => {
   test('only the named wall carries its reset time', () => {
     // 47m of 300m left: 84% elapsed, 94% used, so 10 points ahead
     const v = show({ rateLimits: [five(94, at(14, 30)), week(75)] })
-    expect(v).toBe('🔴 5h 94% ↑10 · resets 14:30 (47m) · 🟡 wk 75% ↑32 · 🟢 compact 6%')
+    expect(v).toBe('🔴 5h 94% ↑10 · resets 14:30 (47m) · 🟡 wk 75% · 🟢 compact 6%')
   })
 
   test('a weekly reset more than a day away shows the weekday', () => {
-    expect(show({ rateLimits: [five(), week(78, at(9, 0, 31))] })).toMatch(/· 🟡 wk 78% ↑\d+ · resets Sat 09:00 · 🟢 compact 6%$/)
-    expect(show({ rateLimits: [five(), week(78, at(9, 0, 29))] })).toMatch(/· 🟡 wk 78% ↓\d+ · resets 09:00 \(19h17m\) · /)
+    expect(show({ rateLimits: [five(), week(78, at(9, 0, 31))] })).toMatch(/· 🟡 wk 78% · resets Sat 09:00 · 🟢 compact 6%$/)
+    expect(show({ rateLimits: [five(), week(78, at(9, 0, 29))] })).toMatch(/· 🟡 wk 78% · resets 09:00 \(19h17m\) · /)
   })
 
   test('reset left out when unknown', () => {
@@ -42,7 +47,7 @@ describe('line', () => {
 
   test('forecast hint follows the named wall', () => {
     expect(show({ compactPct: 96, rateLimits: [five(), week()] }, DEFAULTS, 3))
-      .toBe('🟢 5h 5% ↓29 · 🟢 wk 11% ↓32 · 🔴 compact 96% · ~3 turns')
+      .toBe('🟢 5h 5% ↓29 · 🟢 wk 11% · 🔴 compact 96% · ~3 turns')
   })
 
   test('API: spend with no budget has no light', () => {
@@ -53,6 +58,14 @@ describe('line', () => {
     const c = { ...DEFAULTS, dailyBudgetUsd: 10 }
     expect(show({ costUsd: 1, spentToday: 3.1 }, c)).toBe('🟢 compact 6% · 🟢 $3.10/$10')
     expect(show({ costUsd: 1, spentToday: 7.4 }, c)).toBe('🟢 compact 6% · 🟡 $7.40/$10')
+  })
+
+  test('other sessions waiting on you show between the limits and the cache, only when there are some', () => {
+    const v = evaluate(read({ rateLimits: [five(), week()] }), DEFAULTS)
+    const cache = { level: 'green', hitPct: 90 } as const
+    expect(line(v, now, undefined, { cache, attention: 0 })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% · 🟢 compact 6% · 🟢 cache 90%')
+    expect(line(v, now, undefined, { cache, attention: 1 })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% · 🟢 compact 6% · ⚠ 1 session needs you · 🟢 cache 90%')
+    expect(line(v, now, undefined, { cache, attention: 3 })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% · 🟢 compact 6% · ⚠ 3 sessions need you · 🟢 cache 90%')
   })
 
   test('worst case stays within 90 characters', () => {

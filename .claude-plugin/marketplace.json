@@ -1,6 +1,6 @@
 {
   "name": "claude-usage-line",
-  "description": "Claude Code status line with a traffic light per limit: 5h, weekly, compaction, spend and prompt cache",
+  "description": "Claude Code status line with a traffic light per limit: 5h, weekly, compaction, spend and prompt cache, plus other sessions waiting on you",
   "owner": {
     "name": "sprakash57"
   },

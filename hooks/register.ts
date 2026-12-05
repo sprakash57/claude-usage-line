@@ -1,5 +1,19 @@
 import type { EngineInterface, PluginOptions, Register } from 'claude-code'
 import { check, emptyAlerts } from './lib/alerts'
+import {
+  agentEnded,
+  asked,
+  count,
+  emptyAttention,
+  isWaitKey,
+  MAIN,
+  prune as pruneAttention,
+  settled,
+  sortWaits,
+  waiterOf,
+  waitKey,
+  type Attention,
+} from './lib/attention'
 import { cacheTtlMs, evaluateCache, evaluateLoaded } from './lib/extras'
 import { emptyTrack, sample, turnsLeft } from './lib/forecast'
 import { line, wallText } from './lib/format'
@@ -7,6 +21,10 @@ import { dayKey, keysFor, spendKey, staleKeys, sum } from './lib/ledger'
 import { DEFAULTS, evaluate, type Config, type Readings } from './lib/verdict'
 
 const REFRESH_MS = 60_000
+// how often a waiting session renews its mark for the others
+const HEARTBEAT_MS = 15_000
+// how often a session looks for others waiting on the person
+const WATCH_MS = 5_000
 
 const num = (v: unknown, fallback?: number) => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN
@@ -27,6 +45,11 @@ export const readConfig = (o: PluginOptions): Config => ({
 const fresh = (config: Config) => ({
   config,
   alerts: emptyAlerts(),
+  attention: emptyAttention(),
+  // the key this session's waiting mark stands under, while it does
+  markedKey: undefined as string | undefined,
+  // other sessions waiting on the person, as last seen
+  others: 0,
   fiveHour: emptyTrack(),
   compact: emptyTrack(),
   compactEpoch: 0,
@@ -43,6 +66,8 @@ const fresh = (config: Config) => ({
   ttlSetting: undefined as unknown,
   warned: false,
   timer: undefined as { cancel: () => void } | undefined,
+  heartbeat: undefined as { cancel: () => void } | undefined,
+  watch: undefined as { cancel: () => void } | undefined,
   // draws one at a time, so the timer and a turn never race on alert state
   queue: Promise.resolve(),
 })
@@ -116,7 +141,7 @@ async function draw($: EngineInterface, turnEnded: boolean) {
   const loaded =
     b &&
     evaluateLoaded(b.skills?.totalSkills ?? 0, b.memoryFiles.length, (b.skills?.tokens ?? 0) + memoryTokens, b.rawMaxTokens)
-  $.ui.status(line(v, now, turns, { cache, loaded }))
+  $.ui.status(line(v, now, turns, { cache, loaded, attention: s.others }))
 
   const result = check(v.walls, v.wall, s.config.alerts, s.alerts, { day: dayKey(now), compactEpoch: s.compactEpoch })
   s.alerts = result.state
@@ -144,18 +169,65 @@ async function prune($: EngineInterface) {
   await Promise.all(staleKeys(keys, now).map(k => $.store.delete(k)))
 }
 
+// marks this session as waiting while any prompt waits, and unmarks it
+// after; a failed write is retried at the next change or heartbeat. The id
+// is read each time: after /clear the process goes on under a new one
+async function mark($: EngineInterface) {
+  const stale = s.markedKey
+  if (count(s.attention) > 0) {
+    const key = waitKey(await $.session.id())
+    if (stale && stale !== key) await $.store.delete(stale)
+    await $.store.set(key, { at: await $.clock.now() })
+    s.markedKey = key
+  } else if (stale) {
+    await $.store.delete(stale)
+    s.markedKey = undefined
+  }
+}
+
+async function update($: EngineInterface, next: Attention) {
+  if (next === s.attention) return
+  s.attention = next
+  await mark($).catch(() => {})
+}
+
+// counts the other sessions marked as waiting, never this one, and clears
+// the marks of sessions that stopped renewing them; redraws on a change
+async function watchOthers($: EngineInterface) {
+  const keys = (await $.store.keys()).filter(isWaitKey)
+  const marks = await Promise.all(keys.map(async k => [k, await $.store.get(k)] as const))
+  const { fresh, stale } = sortWaits(marks, waitKey(await $.session.id()), await $.clock.now())
+  await Promise.all(stale.map(k => $.store.delete(k)))
+  if (fresh === s.others) return
+  s.others = fresh
+  await redraw($, false)
+}
+
+// a failed list keeps the count as it was; the next minute tries again
+async function reconcile($: EngineInterface) {
+  if (count(s.attention) === 0) return
+  const agents = await $.agent.list().catch(() => undefined)
+  if (agents) await update($, pruneAttention(s.attention, agents))
+}
+
 function tick($: EngineInterface) {
-  void redraw($, false)
+  return reconcile($).then(() => redraw($, false))
 }
 
 export const register: Register = (on, options) => {
   s.timer?.cancel()
+  s.heartbeat?.cancel()
+  s.watch?.cancel()
   s = fresh(readConfig(options))
 
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     s.timer?.cancel()
     s.timer = $.clock.every(REFRESH_MS, () => tick($))
+    s.heartbeat?.cancel()
+    s.heartbeat = $.clock.every(HEARTBEAT_MS, () => (count(s.attention) > 0 || s.markedKey ? mark($).catch(() => {}) : undefined))
+    s.watch?.cancel()
+    s.watch = $.clock.every(WATCH_MS, () => watchOthers($).catch(() => {}))
     await prune($).catch(() => {})
     await readTtl($)
     await redraw($, false)
@@ -177,7 +249,33 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
+    // a loop whose turn ended waits on nothing
+    await update($, agentEnded(s.attention, e.agentId ?? MAIN))
     await redraw($, !e.agentId)
     return result
+  })
+
+  // a prompt waits on the person from the ask until its call settles; both
+  // hooks only watch, the verdict and the call pass unchanged
+  // a failure here must never decide anything: the catch hands back what the
+  // hooks beneath settled to, replayed, so nothing runs twice
+  on('tool.check', async ($, e, next) => {
+    const result = await next(e)
+    const waiter = waiterOf(e, result.decision)
+    if (waiter && e.tool_use_id) await update($, asked(s.attention, e.tool_use_id, waiter))
+    return result
+  }).catch(($, e, next) => next(e))
+
+  on('tool.call', async ($, e, next) => {
+    try {
+      return await next(e)
+    } finally {
+      if (e.tool_use_id) await update($, settled(s.attention, e.tool_use_id))
+    }
+  }).catch(($, e, next) => next(e))
+
+  on('session.end', async ($, e, next) => {
+    await update($, emptyAttention())
+    return next(e)
   })
 }
