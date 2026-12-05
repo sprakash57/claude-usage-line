@@ -204,3 +204,60 @@ test('/clear and compaction start the cache count over', async ($, on) => {
   await $.turn.complete(turn)
   expect(lines.at(-1)).toContain('⚪ cache –')
 })
+
+// stands for the engine's verdict: a person is asked only where one can answer
+const verdict = (on: On) => on('tool.check', (_, e) => ({ decision: e.approver === 'person' ? 'ask' : 'allow' }) as const)
+const prompt = (agentId: string | undefined, tool_use_id: string) =>
+  ({ tool: 'Bash', input: { command: 'touch x' }, agentId, tool_use_id, approver: 'person' }) as const
+// the call behind that prompt; the harness keeps a tool_use_id a test pins, though the type leaves it out
+const call = (agentId: string, tool_use_id: string) => ({ tool: 'Bash', command: 'touch x', agentId, tool_use_id }) as never
+
+test('subagents waiting on a permission prompt show until their calls settle', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  mock.store(on)
+  const { lines } = engine(on, () => ({}))
+  verdict(on)
+  on('tool.call', () => ({ result: 'ok' }) as never)
+  await $.session.start(start)
+
+  await $.tool.check(prompt('a1', 'tu1'))
+  expect(lines.at(-1)).toBe('⚪ 5h – · ⚪ wk – · ⚪ compact – · ⚠ 1 needs you · ⚪ cache –')
+  // a second prompt from the same agent is still one agent
+  await $.tool.check(prompt('a1', 'tu2'))
+  await $.tool.check(prompt('a2', 'tu3'))
+  expect(lines.at(-1)).toContain('⚠ 2 need you')
+
+  // answered: the call runs and settles
+  await $.tool.call(call('a2', 'tu3'))
+  expect(lines.at(-1)).toContain('⚠ 1 needs you')
+  await $.tool.call(call('a1', 'tu1'))
+  await $.tool.call(call('a1', 'tu2'))
+  expect(lines.at(-1)).toBe('⚪ 5h – · ⚪ wk – · ⚪ compact – · ⚪ cache –')
+})
+
+test('a denied or failed call stops counting too', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  mock.store(on)
+  const { lines } = engine(on, () => ({}))
+  verdict(on)
+  on('tool.call', () => {
+    throw new Error('denied')
+  })
+  await $.session.start(start)
+  await $.tool.check(prompt('a1', 'tu1'))
+  expect(lines.at(-1)).toContain('⚠ 1 needs you')
+  await $.tool.call(call('a1', 'tu1')).catch(() => {})
+  expect(lines.at(-1)).not.toContain('need')
+})
+
+test("the session's own prompt never counts, and the verdict passes through unchanged", async ($, on) => {
+  mock.clock(on, { now: NOW })
+  mock.store(on)
+  const { lines } = engine(on, () => ({}))
+  verdict(on)
+  await $.session.start(start)
+  expect(await $.tool.check(prompt(undefined, 'tu1'))).toEqual({ decision: 'ask' })
+  expect(await $.tool.check(prompt('a1', 'tu2'))).toEqual({ decision: 'ask' })
+  expect(lines.filter(l => l?.includes('need'))).toHaveLength(1)
+  expect(lines.at(-1)).toContain('⚠ 1 needs you')
+})

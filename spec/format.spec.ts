@@ -55,6 +55,14 @@ describe('line', () => {
     expect(show({ costUsd: 1, spentToday: 7.4 }, c)).toBe('🟢 compact 6% · 🟡 $7.40/$10')
   })
 
+  test('agents waiting on you show between the limits and the cache, only when there are some', () => {
+    const v = evaluate(read({ rateLimits: [five(), week()] }), DEFAULTS)
+    const cache = { level: 'green', hitPct: 90 } as const
+    expect(line(v, now, undefined, { cache, attention: 0 })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% ↓32 · 🟢 compact 6% · 🟢 cache 90%')
+    expect(line(v, now, undefined, { cache, attention: 1 })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% ↓32 · 🟢 compact 6% · ⚠ 1 needs you · 🟢 cache 90%')
+    expect(line(v, now, undefined, { cache, attention: 3 })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% ↓32 · 🟢 compact 6% · ⚠ 3 need you · 🟢 cache 90%')
+  })
+
   test('worst case stays within 90 characters', () => {
     const r = [five(99, now + 4 * HOUR), week(99, now + 23 * HOUR), { kind: 'spend_limit', percentUsed: 100, resetsAt: iso(now + 23 * HOUR) }]
     const l = show({ rateLimits: r, compactPct: 99 }, DEFAULTS, 999)

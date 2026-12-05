@@ -1,5 +1,6 @@
 import type { EngineInterface, PluginOptions, Register } from 'claude-code'
 import { check, emptyAlerts } from './lib/alerts'
+import { asked, count, emptyAttention, needsPerson, settled } from './lib/attention'
 import { cacheTtlMs, evaluateCache, evaluateLoaded } from './lib/extras'
 import { emptyTrack, sample, turnsLeft } from './lib/forecast'
 import { line, wallText } from './lib/format'
@@ -27,6 +28,7 @@ export const readConfig = (o: PluginOptions): Config => ({
 const fresh = (config: Config) => ({
   config,
   alerts: emptyAlerts(),
+  attention: emptyAttention(),
   fiveHour: emptyTrack(),
   compact: emptyTrack(),
   compactEpoch: 0,
@@ -116,7 +118,7 @@ async function draw($: EngineInterface, turnEnded: boolean) {
   const loaded =
     b &&
     evaluateLoaded(b.skills?.totalSkills ?? 0, b.memoryFiles.length, (b.skills?.tokens ?? 0) + memoryTokens, b.rawMaxTokens)
-  $.ui.status(line(v, now, turns, { cache, loaded }))
+  $.ui.status(line(v, now, turns, { cache, loaded, attention: count(s.attention) }))
 
   const result = check(v.walls, v.wall, s.config.alerts, s.alerts, { day: dayKey(now), compactEpoch: s.compactEpoch })
   s.alerts = result.state
@@ -179,5 +181,28 @@ export const register: Register = (on, options) => {
     const result = await next(e)
     await redraw($, !e.agentId)
     return result
+  })
+
+  // a subagent's prompt waits on the person from the ask until its call
+  // settles; both hooks only watch, the verdict and the call pass unchanged
+  on('tool.check', async ($, e, next) => {
+    const result = await next(e)
+    if (needsPerson(e, result.decision)) {
+      s.attention = asked(s.attention, e.tool_use_id, e.agentId)
+      await redraw($, false)
+    }
+    return result
+  })
+
+  on('tool.call', async ($, e, next) => {
+    try {
+      return await next(e)
+    } finally {
+      const id = e.tool_use_id
+      if (id && id in s.attention.pending) {
+        s.attention = settled(s.attention, id)
+        await redraw($, false)
+      }
+    }
   })
 }

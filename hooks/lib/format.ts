@@ -62,7 +62,10 @@ export const cacheText = (c: Cache) => {
 export const loadedText = (l: Loaded) =>
   `${l.level ? `${DOT[l.level]} ` : ''}${l.skills} skills · ${l.memory} mem`
 
-export type Extras = { cache?: Cache; loaded?: Loaded }
+// `⚠ 2 need you`: other agents blocked on a permission prompt
+export const attentionText = (n: number) => `⚠ ${n} ${n === 1 ? 'needs' : 'need'} you`
+
+export type Extras = { cache?: Cache; loaded?: Loaded; attention?: number }
 
 export const line = (v: Verdict, now: number, turns?: number, extras: Extras = {}) => {
   const parts: string[] = []
@@ -74,6 +77,7 @@ export const line = (v: Verdict, now: number, turns?: number, extras: Extras = {
   }
   // spend with no budget has nothing to judge it by, so no light
   if (v.mode === 'api' && !v.budget) parts.push(`${usd(v.spentToday)} today`)
+  if (extras.attention) parts.push(attentionText(extras.attention))
   if (extras.cache) parts.push(cacheText(extras.cache))
   if (extras.loaded) parts.push(loadedText(extras.loaded))
   return parts.join(' · ')
