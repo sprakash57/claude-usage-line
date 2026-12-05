@@ -1,29 +1,29 @@
 import { describe, expect, test } from 'bun:test'
-import { agentEnded, asked, count, emptyAttention, needsPerson, prune, settled } from '../hooks/lib/attention'
+import { agentEnded, asked, count, emptyAttention, MAIN, prune, settled, waiterOf, waitKey } from '../hooks/lib/attention'
 
 // a subagent's Bash call as tool.check carries it in a session (spike, 2026-11-25)
 const check = { tool: 'Bash', agentId: 'a8aab849f8d3dfd21', tool_use_id: 'toolu_01X', approver: 'person' } as const
 
-describe('needsPerson', () => {
+describe('waiterOf', () => {
   test("a subagent's ask that a person answers waits on them", () => {
-    expect(needsPerson(check, 'ask')).toBe(true)
+    expect(waiterOf(check, 'ask')).toBe('a8aab849f8d3dfd21')
   })
 
-  test('the session you are typing in never counts', () => {
-    expect(needsPerson({ ...check, agentId: undefined }, 'ask')).toBe(false)
+  test("the session's own ask counts too: the main loop waits as 'main'", () => {
+    expect(waiterOf({ ...check, agentId: undefined }, 'ask')).toBe(MAIN)
   })
 
   test('an allow or a deny asks nobody', () => {
-    expect(needsPerson(check, 'allow')).toBe(false)
-    expect(needsPerson(check, 'deny')).toBe(false)
+    expect(waiterOf(check, 'allow')).toBeUndefined()
+    expect(waiterOf(check, 'deny')).toBeUndefined()
   })
 
   test('an ask nobody can answer (a -p run) waits on no one', () => {
-    expect(needsPerson({ ...check, approver: undefined }, 'ask')).toBe(false)
+    expect(waiterOf({ ...check, approver: undefined }, 'ask')).toBeUndefined()
   })
 
   test('a query with no call behind it has nothing to wait on', () => {
-    expect(needsPerson({ ...check, tool_use_id: undefined }, 'ask')).toBe(false)
+    expect(waiterOf({ ...check, tool_use_id: undefined }, 'ask')).toBeUndefined()
   })
 })
 
@@ -73,9 +73,18 @@ describe('safety net', () => {
     expect(s.pending).toEqual({ tu1: 'running' })
   })
 
+  test("the main loop isn't an agent the list knows, so the list never drops it", () => {
+    const s = asked(emptyAttention(), 'tu1', MAIN)
+    expect(prune(s, [])).toBe(s)
+  })
+
   test('nothing to drop leaves the state as it was', () => {
     const s = asked(emptyAttention(), 'tu1', 'a1')
     expect(prune(s, [{ id: 'a1', status: 'waiting' }])).toBe(s)
     expect(agentEnded(s, 'other')).toBe(s)
   })
+})
+
+test("a session's waiting mark has its own key, apart from the spend ledger's", () => {
+  expect(waitKey('sess-1')).toBe('wait:sess-1')
 })

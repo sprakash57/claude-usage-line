@@ -1,21 +1,27 @@
-// Agents blocked on a permission prompt, by the tool call that asked.
+// This session's prompts waiting on the person, by the tool call that asked.
 //
 // A prompt waits from the `ask` verdict at `tool.check` until that call
-// settles at `tool.call`, allowed or denied. The session you are typing in
-// never counts: its prompt is already in front of you.
+// settles at `tool.call`, allowed or denied. While any waits, the session
+// marks itself in the store every session shares, so the others can count it.
 
 export type Attention = {
-  // tool_use_id → the agent whose call waits on the person
+  // tool_use_id → the loop whose call waits on the person: an agent id, or MAIN
   readonly pending: Readonly<Record<string, string>>
 }
 
 export const emptyAttention = (): Attention => ({ pending: {} })
 
+// the session's own loop, which carries no agent id
+export const MAIN = 'main'
+
+// the key a waiting session marks itself under, apart from the spend ledger's
+export const waitKey = (sessionId: string) => `wait:${sessionId}`
+
 type Check = { agentId?: string; tool_use_id?: string; approver?: string }
 
-// an ask that a person answers, from a subagent's or teammate's real call
-export const needsPerson = (e: Check, decision: string): e is Check & { agentId: string; tool_use_id: string } =>
-  decision === 'ask' && e.approver === 'person' && !!e.agentId && !!e.tool_use_id
+// whose real call waits on a person's answer, if this verdict asks one
+export const waiterOf = (e: Check, decision: string) =>
+  decision === 'ask' && e.approver === 'person' && e.tool_use_id ? (e.agentId ?? MAIN) : undefined
 
 export const asked = (s: Attention, toolUseId: string, agentId: string): Attention => ({
   pending: { ...s.pending, [toolUseId]: agentId },
@@ -45,5 +51,5 @@ const ENDED = new Set(['completed', 'failed', 'killed'])
 // must not keep its agent counted once the agent is gone or ended
 export const prune = (s: Attention, agents: readonly { id: string; status: string }[]) => {
   const live = new Set(agents.filter(a => !ENDED.has(a.status)).map(a => a.id))
-  return keep(s, id => live.has(id))
+  return keep(s, id => id === MAIN || live.has(id))
 }

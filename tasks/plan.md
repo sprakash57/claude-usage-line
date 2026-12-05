@@ -14,6 +14,8 @@
 - **Line.** `attention` becomes the other-session count; this session's own pending prompts no longer show.
 - **Store hygiene.** `ledger.staleKeys` only prunes `spend:<day>:…` keys; a test confirms it leaves `wait:` keys alone.
 
+**Task 4 done (2026-12-05).** The session id is read at each mark, not cached: per the API docs, `/clear` ends the conversation and the process carries on under a new id with no `session.start`. A failed store write is retried by the 15 s heartbeat.
+
 **Limit.** Only sessions running this version report; the installed 0.2.0 won't until updated.
 
 Tasks 1–2 below stay done; their code is reused. New tasks 4–5 replace the old Checkpoint A; Task 3 (docs) moves last.
