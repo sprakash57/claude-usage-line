@@ -29,7 +29,7 @@
 ## What you see
 
 ```
-🟢 5h 6% · 🟢 wk 13% ↓26 · 🟢 compact 3% · 🟢 cache 97% 58m · 72 skills · 0 mem   all clear
+🟢 5h 6% · 🟢 wk 13% · 🟢 compact 3% · 🟢 cache 97% 58m · 72 skills · 0 mem   all clear
 🟡 5h 72% · resets 01:10 (3h10m) · 🟢 wk 30% · 🟢 compact 12%   a limit needs you: its reset time
 🔴 5h 94% ↑10 · resets 14:30 (47m) · ~3 turns · 🟡 wk 75% · …   red: plus a forecast if reliable
 🟢 compact 6% · $7.40 today                                     API mode, no budget set
@@ -38,17 +38,95 @@
 🟢 5h 6% · 🟢 compact 3% · ⚠ 1 session needs you · 🟢 cache 97%   another session waits on you
 ```
 
-- **5h / wk** – share of the 5-hour and weekly rate-limit windows used (a gateway's **spend** limit too, when there is one).
-- **compact** – how close the conversation is to auto-compaction.
-- **cache** – share of the last response's input served from the prompt cache, then how long it stays warm (`59m`), judged from your second turn. `cold` means the next turn is billed at full price and burns more of your limits.
-- **skills / mem** – skills and memory files loaded; amber only if together they take over 10% of the context.
-- **$** – pay-per-token only: today's spend across sessions, with a light once you set a daily budget.
-- **↑n / ↓n** – points ahead of or behind an even spread over the window. The 5-hour pace can turn its light amber on its own; the weekly pace only annotates, since nobody spends a week evenly.
-- **resets** and **~N turns** – shown for the most urgent limit that isn't green; the forecast only after 5 turns at a steady rate.
-- **N sessions need you** – other Claude Code sessions on this machine with a permission prompt waiting for your answer, checked every 5 s and hidden when there are none. This session never counts itself: its own prompt is already in front of you. Claude Code still shows each prompt and sends its own notification; this tells you about one while you're working in another terminal. Only sessions running usage-line 0.3.0 or later report, and in auto mode a session only waits on you when auto mode hands a prompt to you.
-- **Alerts** – a brief pop-up (toast) the first time that limit turns amber or red in a window; never two at once (configurable).
+Each part is explained below.
 
-Everything is computed locally: no extra API calls. The line refreshes after each turn and every minute, and every 5 s for other sessions waiting on you.
+## How each part works
+
+### The lights
+
+| Light | Meaning |
+|---|---|
+| 🟢 | Fine. |
+| 🟡 | Getting close: worth slowing down or planning around it. |
+| 🔴 | Close to the limit. |
+| ⚪ | No reading yet, usually before the first response of a session. |
+
+Each number has its own light. Unless a part below says otherwise, a limit turns amber at 70% and red at 90%, and auto-compaction at 80% and 95%. You can change those in [Settings](#settings).
+
+### 5h, wk and spend: your rate limits
+
+How much of each rate-limit window you've used: **5h** for the 5-hour window, **wk** for the weekly one, and **spend** when you go through a gateway that sets a spend limit. These appear when Claude Code reports rate limits: on a subscription, or through a gateway with a spend limit. With a plain API key there are none, so you see what you've spent instead (see [$ spend](#-spend-pay-per-token-only)).
+
+### ↑n / ↓n: your pace
+
+Compares how much you've used with how much of the window has passed:
+
+- **↑ (ahead):** you're using it faster than an even spread allows, and at this speed you'll hit the limit before it resets.
+- **↓ (behind):** you're under budget, with room to spare.
+
+The number is the gap in percentage points: used % minus time-passed %. Say one hour of the 5-hour window has passed (20%) and you've used 40%. The line shows `5h 40% ↑20`: you're going twice as fast as you can afford.
+
+- Gaps under 5 points aren't shown; you're roughly on pace.
+- On the 5-hour window, being 20 or more points ahead turns the light amber even while the percentage is still low. That only starts once 20% of the window has passed, so one big first prompt doesn't trigger it.
+- The weekly window has no arrow. Nobody spends a week evenly (nights, weekends), so it would mostly show a big ↓ that tells you nothing.
+
+### resets and ~N turns
+
+When any light isn't green, the line picks the most urgent limit. If that's a rate limit, it adds when it resets:
+
+- `resets 14:30 (47m)` when the reset is less than a day away
+- `resets Sat 09:00` when it's further off
+
+Most urgent means the most severe light. On a tie, the one that lands soonest wins: compaction first, then the 5-hour window, gateway spend, your daily budget, and the weekly window.
+
+For the 5-hour window and compaction it can also add **~N turns**, roughly how many more turns until you hit the limit. That only shows after 5 turns at a steady rate. If your turns vary a lot it stays hidden rather than guess. It starts over when the window resets or the conversation compacts, and subagents' turns don't count.
+
+### compact
+
+How close the conversation is to auto-compaction, when Claude Code summarises it to free up context.
+
+### cache: the prompt cache
+
+`cache 97% 58m` means 97% of the last response's input came from the prompt cache, and the cache stays warm for another 58 minutes.
+
+- **Why it matters:** cached input is much cheaper and uses less of your limits. When the cache goes `cold`, your next turn is billed at full price.
+- **The countdown** only runs while you're idle. During a turn the cache is being refreshed, so no time is shown.
+- **The light:** green at 80% or more read from the cache, amber from 50%, red below that. A cache that has gone cold turns green into amber.
+- **The first turn is ignored.** It always writes the new conversation to the cache, so it looks like a poor hit rate however healthy the cache is. `/clear` and compaction start the count over the same way, and subagents' turns don't affect it.
+- **How long the cache lives** follows Claude Code: your `CLAUDE_CODE_PROMPT_CACHE_TTL` environment variable, then the `promptCacheTtl` setting, then 1 hour on a subscription within its limits and 5 minutes otherwise. The *Prompt cache lifetime* setting overrides all of these.
+
+### skills · mem
+
+How many skills and memory files (such as `CLAUDE.md`) are loaded into the conversation. There's no limit on these, so there's no light, unless together they take more than 10% of the context window. Then they show amber, because they crowd out room for your conversation.
+
+### $ spend (pay-per-token only)
+
+With an API key (no rate limits, and the session has a cost), the line shows **today's spend across all your sessions**, such as `$7.40 today`. Each session records its own figure, so sessions running side by side don't overwrite each other. Figures older than 7 days are deleted.
+
+Set a *Daily budget* and it becomes `$7.40/$10` with a light: amber at 70% of the budget and red at 90%. These thresholds are fixed and don't follow the rate-limit settings.
+
+### N sessions need you
+
+Other Claude Code sessions on this machine with a permission prompt waiting for your answer, such as `⚠ 1 session needs you`. It's checked every 5 s and hidden when there are none.
+
+- This session never counts itself: its own prompt is already in front of you.
+- Claude Code still shows each prompt and sends its own notification. This tells you about one while you're working in another terminal.
+- A session that crashes or closes mid-prompt stops counting within 45 s.
+- Only sessions running usage-line 0.3.0 or later report. In auto mode, a session only waits on you when auto mode hands a prompt to you.
+
+### Alerts
+
+A brief pop-up (toast, 8 seconds) when a limit turns amber or red, set by the *Alerts* setting:
+
+- **`once`** (default): one toast per limit, level and window. Falling back from red to amber in the same window doesn't toast again. A window is the 5-hour or weekly period until its reset, one conversation between compactions, or one day for the daily budget.
+- **`every`:** a toast each time a limit gets worse.
+- **`off`:** never.
+
+Only the limit the line names can toast, so two limits crossing at once give you one toast, not two.
+
+### Refreshing and privacy
+
+Everything is computed on your machine from what Claude Code already knows: no extra API calls, no telemetry. The line refreshes after each turn and every minute, and every 5 s for other sessions waiting on you. If a reading fails, the last line stays on screen.
 
 ## Settings
 
@@ -58,7 +136,7 @@ In `/config`, under usage-line:
 |---|---|
 | Amber / red at (% of a rate limit) | 70 / 90 |
 | Amber / red at (% to auto-compact) | 80 / 95 |
-| Daily budget (USD, pay-per-token only) | unset |
+| Daily budget (USD, pay-per-token only): amber at 70% and red at 90% of it | unset |
 | Alerts: `once`, `every`, `off` | `once` |
 | Prompt cache lifetime (minutes) – leave empty to follow Claude Code: 60 on a subscription, 5 on an API key, or your `promptCacheTtl` | unset |
 
