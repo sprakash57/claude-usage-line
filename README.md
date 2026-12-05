@@ -23,6 +23,7 @@
 - 🚦 **See it at a glance:** green, amber or red for every limit, so you know when to slow down before you're cut off.
 - ⏱️ **Know what's coming:** when a limit turns amber, it shows the reset time, and in the red, roughly how many turns you have left.
 - 💸 **Keep the prompt cache warm:** shows how long the cache stays warm, so you can reply before your next turn costs full price.
+- 🙋 **See when another session waits on you:** a session stuck on a permission prompt in another terminal shows up in this one's line.
 - 🔒 **Runs on your machine:** no extra API calls, no telemetry. Refreshes after every turn and every minute.
 
 ## What you see
@@ -34,6 +35,7 @@
 🟢 compact 6% · $7.40 today                                     API mode, no budget set
 🟢 compact 6% · 🟡 $7.40/$10                                    API mode, with a budget
 ⚪ 5h – · ⚪ wk – · 🟢 compact 2%                                no reading yet
+🟢 5h 6% · 🟢 compact 3% · ⚠ 1 session needs you · 🟢 cache 97%   another session waits on you
 ```
 
 - **5h / wk** – share of the 5-hour and weekly rate-limit windows used (a gateway's **spend** limit too, when there is one).
@@ -43,9 +45,10 @@
 - **$** – pay-per-token only: today's spend across sessions, with a light once you set a daily budget.
 - **↑n / ↓n** – points ahead of or behind an even spread over the window. The 5-hour pace can turn its light amber on its own; the weekly pace only annotates, since nobody spends a week evenly.
 - **resets** and **~N turns** – shown for the most urgent limit that isn't green; the forecast only after 5 turns at a steady rate.
+- **N sessions need you** – other Claude Code sessions on this machine with a permission prompt waiting for your answer, checked every 5 s and hidden when there are none. This session never counts itself: its own prompt is already in front of you. Claude Code still shows each prompt and sends its own notification; this tells you about one while you're working in another terminal. Only sessions running usage-line 0.3.0 or later report, and in auto mode a session only waits on you when auto mode hands a prompt to you.
 - **Alerts** – a brief pop-up (toast) the first time that limit turns amber or red in a window; never two at once (configurable).
 
-Everything is computed locally: no extra API calls. The line refreshes after each turn and every minute.
+Everything is computed locally: no extra API calls. The line refreshes after each turn and every minute, and every 5 s for other sessions waiting on you.
 
 ## Settings
 

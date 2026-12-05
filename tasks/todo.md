@@ -18,4 +18,4 @@ See `tasks/plan.md`, especially "Revision 2" at the top. Toasts are out of scope
 - [ ] Human review
 
 ## Docs
-- [ ] Task 3: README (segment, vanilla-overlap note) + bump to 0.3.0
+- [x] Task 3: README (segment, vanilla-overlap note) + bump to 0.3.0
