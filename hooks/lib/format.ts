@@ -62,8 +62,8 @@ export const cacheText = (c: Cache) => {
 export const loadedText = (l: Loaded) =>
   `${l.level ? `${DOT[l.level]} ` : ''}${l.skills} skills · ${l.memory} mem`
 
-// `⚠ 2 need you`: other agents blocked on a permission prompt
-export const attentionText = (n: number) => `⚠ ${n} ${n === 1 ? 'needs' : 'need'} you`
+// `⚠ 2 agents need you`: other agents blocked on a permission prompt
+export const attentionText = (n: number) => (n === 1 ? '⚠ 1 agent needs you' : `⚠ ${n} agents need you`)
 
 export type Extras = { cache?: Cache; loaded?: Loaded; attention?: number }
 

@@ -59,8 +59,8 @@ describe('line', () => {
     const v = evaluate(read({ rateLimits: [five(), week()] }), DEFAULTS)
     const cache = { level: 'green', hitPct: 90 } as const
     expect(line(v, now, undefined, { cache, attention: 0 })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% ↓32 · 🟢 compact 6% · 🟢 cache 90%')
-    expect(line(v, now, undefined, { cache, attention: 1 })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% ↓32 · 🟢 compact 6% · ⚠ 1 needs you · 🟢 cache 90%')
-    expect(line(v, now, undefined, { cache, attention: 3 })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% ↓32 · 🟢 compact 6% · ⚠ 3 need you · 🟢 cache 90%')
+    expect(line(v, now, undefined, { cache, attention: 1 })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% ↓32 · 🟢 compact 6% · ⚠ 1 agent needs you · 🟢 cache 90%')
+    expect(line(v, now, undefined, { cache, attention: 3 })).toBe('🟢 5h 5% ↓29 · 🟢 wk 11% ↓32 · 🟢 compact 6% · ⚠ 3 agents need you · 🟢 cache 90%')
   })
 
   test('worst case stays within 90 characters', () => {

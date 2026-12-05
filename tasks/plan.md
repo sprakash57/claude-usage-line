@@ -74,7 +74,7 @@ Task 0 spike ✔
 See "Spike findings" below.
 
 ### Task 1: `⚠ N need you` segment, driven by `tool.check` asks ✔
-**Done:** reads `⚠ 1 needs you` / `⚠ 2 need you` (verb agrees with the number). Engine tests use `$.tool.check` directly, because the test harness doesn't pass `approver` on a `$.tool.call` and refuses an unanswerable ask at once. In the harness, a refused call may never reach plugin `tool.call` hooks, which is one more reason for Task 2's safety net.
+**Done:** reads `⚠ 1 agent needs you` / `⚠ 2 agents need you` (chosen 2026-12-05: a bare number didn't say what it counts). Engine tests use `$.tool.check` directly, because the test harness doesn't pass `approver` on a `$.tool.call` and refuses an unanswerable ask at once. In the harness, a refused call may never reach plugin `tool.call` hooks, which is one more reason for Task 2's safety net.
 **Description:** Create `attention.ts` with `emptyAttention()`, `asked(state, toolUseId, agentId)`, `settled(state, toolUseId)` and `count(state)`. In `register.ts`, add `on('tool.check')`: `const r = await next(e)`. If `r.decision === 'ask' && e.approver === 'person' && e.agentId && e.tool_use_id`, call `asked` and redraw; return `r` unchanged. Add `on('tool.call')`: run `next(e)` in a try/finally that calls `settled(e.tool_use_id)` and redraws when that id was pending. `line()` gets an `attention?: number` extra and appends `⚠ N need you` when N > 0, before `cache`.
 **Acceptance criteria:**
 - [ ] No segment at 0; `⚠ 1 need you`, `⚠ 2 need you` otherwise; two prompts from one agent count as 1

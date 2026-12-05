@@ -221,15 +221,15 @@ test('subagents waiting on a permission prompt show until their calls settle', a
   await $.session.start(start)
 
   await $.tool.check(prompt('a1', 'tu1'))
-  expect(lines.at(-1)).toBe('⚪ 5h – · ⚪ wk – · ⚪ compact – · ⚠ 1 needs you · ⚪ cache –')
+  expect(lines.at(-1)).toBe('⚪ 5h – · ⚪ wk – · ⚪ compact – · ⚠ 1 agent needs you · ⚪ cache –')
   // a second prompt from the same agent is still one agent
   await $.tool.check(prompt('a1', 'tu2'))
   await $.tool.check(prompt('a2', 'tu3'))
-  expect(lines.at(-1)).toContain('⚠ 2 need you')
+  expect(lines.at(-1)).toContain('⚠ 2 agents need you')
 
   // answered: the call runs and settles
   await $.tool.call(call('a2', 'tu3'))
-  expect(lines.at(-1)).toContain('⚠ 1 needs you')
+  expect(lines.at(-1)).toContain('⚠ 1 agent needs you')
   await $.tool.call(call('a1', 'tu1'))
   await $.tool.call(call('a1', 'tu2'))
   expect(lines.at(-1)).toBe('⚪ 5h – · ⚪ wk – · ⚪ compact – · ⚪ cache –')
@@ -245,7 +245,7 @@ test('a denied or failed call stops counting too', async ($, on) => {
   })
   await $.session.start(start)
   await $.tool.check(prompt('a1', 'tu1'))
-  expect(lines.at(-1)).toContain('⚠ 1 needs you')
+  expect(lines.at(-1)).toContain('⚠ 1 agent needs you')
   await $.tool.call(call('a1', 'tu1')).catch(() => {})
   expect(lines.at(-1)).not.toContain('need')
 })
@@ -259,5 +259,5 @@ test("the session's own prompt never counts, and the verdict passes through unch
   expect(await $.tool.check(prompt(undefined, 'tu1'))).toEqual({ decision: 'ask' })
   expect(await $.tool.check(prompt('a1', 'tu2'))).toEqual({ decision: 'ask' })
   expect(lines.filter(l => l?.includes('need'))).toHaveLength(1)
-  expect(lines.at(-1)).toContain('⚠ 1 needs you')
+  expect(lines.at(-1)).toContain('⚠ 1 agent needs you')
 })
