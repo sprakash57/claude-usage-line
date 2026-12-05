@@ -156,14 +156,6 @@ From a shell:
 claude plugin install usage-line --marketplace sprakash57/claude-usage-line
 ```
 
-## Develop
-
-```
-bun run test        # unit tests (spec/) and engine tests (tests/)
-bun run typecheck
-claude --plugin-dir .   # a session with the mod loaded from this folder, reloading on save
-```
-
 ## Notes
 
 Works in the Claude Code terminal and the VS Code extension; other surfaces are untested. Built on Claude Code's early-access plugin hooks API, which may change between releases.
