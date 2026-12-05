@@ -53,3 +53,24 @@ export const prune = (s: Attention, agents: readonly { id: string; status: strin
   const live = new Set(agents.filter(a => !ENDED.has(a.status)).map(a => a.id))
   return keep(s, id => id === MAIN || live.has(id))
 }
+
+// a mark not renewed for this long is a session that crashed or closed
+export const STALE_MS = 45_000
+
+export const isWaitKey = (key: string) => key.startsWith('wait:')
+
+const markedAt = (v: unknown) =>
+  typeof v === 'object' && v !== null && typeof (v as { at?: unknown }).at === 'number' ? (v as { at: number }).at : undefined
+
+// other sessions' marks: the fresh ones count, the stale or malformed can go
+export const sortWaits = (marks: readonly (readonly [string, unknown])[], ownKey: string, now: number) => {
+  let fresh = 0
+  const stale: string[] = []
+  for (const [key, value] of marks) {
+    if (!isWaitKey(key) || key === ownKey) continue
+    const at = markedAt(value)
+    if (at !== undefined && now - at <= STALE_MS) fresh++
+    else stale.push(key)
+  }
+  return { fresh, stale }
+}

@@ -5,9 +5,11 @@ import {
   asked,
   count,
   emptyAttention,
+  isWaitKey,
   MAIN,
   prune as pruneAttention,
   settled,
+  sortWaits,
   waiterOf,
   waitKey,
   type Attention,
@@ -21,6 +23,8 @@ import { DEFAULTS, evaluate, type Config, type Readings } from './lib/verdict'
 const REFRESH_MS = 60_000
 // how often a waiting session renews its mark for the others
 const HEARTBEAT_MS = 15_000
+// how often a session looks for others waiting on the person
+const WATCH_MS = 5_000
 
 const num = (v: unknown, fallback?: number) => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN
@@ -44,6 +48,8 @@ const fresh = (config: Config) => ({
   attention: emptyAttention(),
   // the key this session's waiting mark stands under, while it does
   markedKey: undefined as string | undefined,
+  // other sessions waiting on the person, as last seen
+  others: 0,
   fiveHour: emptyTrack(),
   compact: emptyTrack(),
   compactEpoch: 0,
@@ -61,6 +67,7 @@ const fresh = (config: Config) => ({
   warned: false,
   timer: undefined as { cancel: () => void } | undefined,
   heartbeat: undefined as { cancel: () => void } | undefined,
+  watch: undefined as { cancel: () => void } | undefined,
   // draws one at a time, so the timer and a turn never race on alert state
   queue: Promise.resolve(),
 })
@@ -134,7 +141,7 @@ async function draw($: EngineInterface, turnEnded: boolean) {
   const loaded =
     b &&
     evaluateLoaded(b.skills?.totalSkills ?? 0, b.memoryFiles.length, (b.skills?.tokens ?? 0) + memoryTokens, b.rawMaxTokens)
-  $.ui.status(line(v, now, turns, { cache, loaded }))
+  $.ui.status(line(v, now, turns, { cache, loaded, attention: s.others }))
 
   const result = check(v.walls, v.wall, s.config.alerts, s.alerts, { day: dayKey(now), compactEpoch: s.compactEpoch })
   s.alerts = result.state
@@ -184,6 +191,18 @@ async function update($: EngineInterface, next: Attention) {
   await mark($).catch(() => {})
 }
 
+// counts the other sessions marked as waiting, never this one, and clears
+// the marks of sessions that stopped renewing them; redraws on a change
+async function watchOthers($: EngineInterface) {
+  const keys = (await $.store.keys()).filter(isWaitKey)
+  const marks = await Promise.all(keys.map(async k => [k, await $.store.get(k)] as const))
+  const { fresh, stale } = sortWaits(marks, waitKey(await $.session.id()), await $.clock.now())
+  await Promise.all(stale.map(k => $.store.delete(k)))
+  if (fresh === s.others) return
+  s.others = fresh
+  await redraw($, false)
+}
+
 // a failed list keeps the count as it was; the next minute tries again
 async function reconcile($: EngineInterface) {
   if (count(s.attention) === 0) return
@@ -198,6 +217,7 @@ function tick($: EngineInterface) {
 export const register: Register = (on, options) => {
   s.timer?.cancel()
   s.heartbeat?.cancel()
+  s.watch?.cancel()
   s = fresh(readConfig(options))
 
   on('session.start', async ($, e, next) => {
@@ -206,6 +226,8 @@ export const register: Register = (on, options) => {
     s.timer = $.clock.every(REFRESH_MS, () => tick($))
     s.heartbeat?.cancel()
     s.heartbeat = $.clock.every(HEARTBEAT_MS, () => (count(s.attention) > 0 || s.markedKey ? mark($).catch(() => {}) : undefined))
+    s.watch?.cancel()
+    s.watch = $.clock.every(WATCH_MS, () => watchOthers($).catch(() => {}))
     await prune($).catch(() => {})
     await readTtl($)
     await redraw($, false)

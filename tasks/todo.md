@@ -10,7 +10,7 @@ See `tasks/plan.md`, especially "Revision 2" at the top. Toasts are out of scope
 
 ## Revision 2: other sessions
 - [x] Task 4: Publish this session's waiting state: `wait:<sessionId>` in `$.store` while any prompt (main or subagent) waits; refresh every 15 s; delete on last settle, safety-net clear and `session.end`; follows the new id after `/clear`; this session's own prompts no longer shown
-- [ ] Task 5: Count other sessions: 5 s poll of `wait:*` (not own, not older than 45 s); `⚠ 1 session needs you` / `⚠ N sessions need you`
+- [x] Task 5: Count other sessions: 5 s poll of `wait:*` (not own, not older than 45 s); `⚠ 1 session needs you` / `⚠ N sessions need you`; stale or malformed marks are cleared
 
 ### Checkpoint B
 - [ ] `bun run test` + `bun run typecheck` + `bun run validate` pass

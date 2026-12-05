@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { agentEnded, asked, count, emptyAttention, MAIN, prune, settled, waiterOf, waitKey } from '../hooks/lib/attention'
+import { agentEnded, asked, count, emptyAttention, MAIN, prune, settled, sortWaits, waiterOf, waitKey } from '../hooks/lib/attention'
 
 // a subagent's Bash call as tool.check carries it in a session (spike, 2026-11-25)
 const check = { tool: 'Bash', agentId: 'a8aab849f8d3dfd21', tool_use_id: 'toolu_01X', approver: 'person' } as const
@@ -87,4 +87,23 @@ describe('safety net', () => {
 
 test("a session's waiting mark has its own key, apart from the spend ledger's", () => {
   expect(waitKey('sess-1')).toBe('wait:sess-1')
+})
+
+describe('sortWaits', () => {
+  const now = 1_000_000
+
+  test("other sessions' fresh marks count; this session's own never does", () => {
+    const marks = [['wait:a', { at: now - 1_000 }], ['wait:b', { at: now }], ['wait:me', { at: now }]] as const
+    expect(sortWaits(marks, 'wait:me', now)).toEqual({ fresh: 2, stale: [] })
+  })
+
+  test('a mark not renewed for 45 s is a session that crashed or closed: it can go', () => {
+    const marks = [['wait:alive', { at: now - 45_000 }], ['wait:gone', { at: now - 45_001 }]] as const
+    expect(sortWaits(marks, 'wait:me', now)).toEqual({ fresh: 1, stale: ['wait:gone'] })
+  })
+
+  test("a mark that isn't one is dropped, and other keys are left alone", () => {
+    const marks = [['wait:odd', 'yes'], ['wait:empty', undefined], ['spend:2026-12-05:x', 4]] as const
+    expect(sortWaits(marks, 'wait:me', now)).toEqual({ fresh: 0, stale: ['wait:odd', 'wait:empty'] })
+  })
 })

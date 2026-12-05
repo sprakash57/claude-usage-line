@@ -374,3 +374,46 @@ test('a failed store write is retried by the heartbeat', async ($, on) => {
   await clock.advance(15_000)
   expect(store.get('wait:sess-1')).toEqual({ at: NOW + 15_000 })
 })
+
+test('another session waiting on you shows within 5 s, and goes when it stops', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  const store = shared(on)
+  const { lines } = engine(on, () => ({}))
+  await $.session.start(start)
+  expect(lines.at(-1)).toBe('⚪ 5h – · ⚪ wk – · ⚪ compact – · ⚪ cache –')
+
+  store.set('wait:other', { at: NOW })
+  await clock.advance(5_000)
+  expect(lines.at(-1)).toBe('⚪ 5h – · ⚪ wk – · ⚪ compact – · ⚠ 1 session needs you · ⚪ cache –')
+  store.set('wait:third', { at: NOW + 5_000 })
+  await clock.advance(5_000)
+  expect(lines.at(-1)).toContain('⚠ 2 sessions need you')
+
+  store.delete('wait:other')
+  store.delete('wait:third')
+  await clock.advance(5_000)
+  expect(lines.at(-1)).toBe('⚪ 5h – · ⚪ wk – · ⚪ compact – · ⚪ cache –')
+})
+
+test("this session's own mark never counts in its own line", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  const store = shared(on)
+  const { lines } = engine(on, () => ({}))
+  verdict(on)
+  await $.session.start(start)
+  await $.tool.check(prompt(undefined, 'tu1'))
+  await clock.advance(5_000)
+  expect(store.has('wait:sess-1')).toBe(true)
+  expect(lines.some(l => l?.includes('need'))).toBe(false)
+})
+
+test("a crashed session's stale mark doesn't count and is cleared", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  const store = shared(on)
+  const { lines } = engine(on, () => ({}))
+  store.set('wait:crashed', { at: NOW - 60_000 })
+  await $.session.start(start)
+  await clock.advance(5_000)
+  expect(lines.some(l => l?.includes('need'))).toBe(false)
+  expect(store.has('wait:crashed')).toBe(false)
+})
