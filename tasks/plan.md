@@ -149,7 +149,7 @@ Claude Code 2.1.331. Logger: throwaway plugin in `.spike/` (git-excluded, delete
 |---|---|
 | Main-loop `turn.*` events carry no `agentId`; a subagent's do | Current session excluded by `agentId` ✔ |
 | `$.agent.list()` showed the subagent `running`, then `completed`, then dropped it | "Missing or ended → prune" is sound ✔ |
-| `classic.SubagentStop` was answered by another installed plugin (`cc-plugin-sec-default`) before reaching ours | Classic events can be cut off above us |
+| `classic.SubagentStop` was answered by another installed plugin before reaching ours | Classic events can be cut off above us |
 
 ### Interactive run 1: log lost
 The log of steps 1–3 was wiped when the second session started (an `rm -f` in the instructions). Transcripts show every subagent ran in the background. In your own session, a `touch` hit a prompt, yet no `classic.PermissionRequest` or `classic.Notification` was logged.
