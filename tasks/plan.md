@@ -1,6 +1,24 @@
 # Implementation Plan: "N need you" count
 
-## Overview
+## Revision 2 (2026-12-05): count other *sessions*, not this session's subagents
+
+**Why.** Checkpoint A showed the segment drawn correctly (`⚠ 1 agent needs you`, logged at 21:27:59), but **never visible**: an open permission dialog replaces the prompt box and every status line. Anything waiting in *this* session puts that dialog up, so a count of this session's waiting agents is always hidden. The user's actual intent: while working in session A, see that session B (another terminal) is waiting on them. A's status line is visible exactly when B's dialog isn't.
+
+**Decisions (user, 2026-12-05):**
+- Label is a count only: `⚠ 1 session needs you` / `⚠ 2 sessions need you`, hidden at 0.
+- All Claude Code sessions on this machine count, any project folder. Never the current session.
+
+**Design.**
+- **Publish (the waiting session).** Reuse Task 1's pending map. `needsPerson` drops the `agentId` requirement: the main loop's own asks count too, since B waiting on its own prompt is the main case. While the map is non-empty, B writes `wait:<sessionId>` = `{ at: now }` to `$.store` (shared across sessions; the spend ledger already relies on that), refreshes `at` every 15 s, and deletes the key when the last prompt settles, on Task 2's safety-net clears, and at `session.end`.
+- **Read (every session).** A 5 s poll reads `wait:*` keys, drops its own, ignores entries whose `at` is over 45 s old (a crashed or closed session), and redraws only when the count changes.
+- **Line.** `attention` becomes the other-session count; this session's own pending prompts no longer show.
+- **Store hygiene.** `ledger.staleKeys` only prunes `spend:<day>:…` keys; a test confirms it leaves `wait:` keys alone.
+
+**Limit.** Only sessions running this version report; the installed 0.2.0 won't until updated.
+
+Tasks 1–2 below stay done; their code is reused. New tasks 4–5 replace the old Checkpoint A; Task 3 (docs) moves last.
+
+## Overview (original, superseded by Revision 2)
 
 Add a status-line segment, `⚠ N need you`, giving the number of *other* agents (subagents and teammates) blocked on you right now: a permission prompt, or a tool that needs you (a question, a plan to approve). The session you're typing in never counts, since its prompt is already in front of you. The segment is hidden when the count is zero.
 

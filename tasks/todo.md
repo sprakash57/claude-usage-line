@@ -1,21 +1,21 @@
-# Todo: "N need you" count
+# Todo: "N sessions need you" count
 
-See `tasks/plan.md` for details and acceptance criteria. Toasts are out of scope.
+See `tasks/plan.md`, especially "Revision 2" at the top. Toasts are out of scope.
 
-## Phase 0: De-risk
-- [x] Task 0: Spike: `tool.check` ask (`approver: 'person'`, `agentId`) → `tool.call` settles is the signal; classic events don't reach us (findings in plan.md)
+## Done
+- [x] Task 0: Spike: `tool.check` ask (`approver: 'person'`) → `tool.call` settles is the signal; classic events don't reach us
+- [x] Task 1: Pending-prompt tracking + segment (reused by Revision 2)
+- [x] Task 2: Safety net: ended turn / `$.agent.list()` prune (reused by Revision 2)
+- [x] Checkpoint A (original): segment drawn but hidden behind the permission dialog, so the design was revised
 
-## Phase 1: Count
-- [x] Task 1: `⚠ N agents need you` segment (`attention.ts` + `tool.check`/`tool.call` wiring + `format.ts`); subagents and teammates only, the current session never counts
-- [x] Task 2: Safety net: clear on the agent's `turn.complete` and prune against `$.agent.list()` on the 60 s tick
-
-### Checkpoint A
-- [ ] `bun run test` + `bun run typecheck` pass
-- [ ] Manual: count rises on a prompt, falls when answered or denied, never stuck after a kill
-- [ ] Human review
-
-## Phase 2: Docs
-- [ ] Task 3: README (segment, vanilla-overlap note) + bump to 0.3.0
+## Revision 2: other sessions
+- [ ] Task 4: Publish this session's waiting state: `wait:<sessionId>` in `$.store` while any prompt (main or subagent) waits; refresh every 15 s; delete on last settle, safety-net clear and `session.end`
+- [ ] Task 5: Count other sessions: 5 s poll of `wait:*` (not own, not older than 45 s); `⚠ 1 session needs you` / `⚠ N sessions need you`; this session's own prompts no longer shown
 
 ### Checkpoint B
-- [ ] All acceptance criteria met, `bun run validate` clean
+- [ ] `bun run test` + `bun run typecheck` + `bun run validate` pass
+- [ ] Manual, two terminals with `claude --plugin-dir .`: B's prompt shows `⚠ 1 session needs you` in A within ~5 s; it clears when answered and within ~45 s if B is closed mid-prompt
+- [ ] Human review
+
+## Docs
+- [ ] Task 3: README (segment, vanilla-overlap note) + bump to 0.3.0
