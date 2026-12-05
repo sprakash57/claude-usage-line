@@ -417,3 +417,20 @@ test("a crashed session's stale mark doesn't count and is cleared", async ($, on
   expect(lines.some(l => l?.includes('need'))).toBe(false)
   expect(store.has('wait:crashed')).toBe(false)
 })
+
+test('a call that throws beneath the watch runs once and still clears the mark', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  const store = shared(on)
+  engine(on, () => ({}))
+  verdict(on)
+  let runs = 0
+  on('tool.call', () => {
+    runs++
+    throw new Error('boom')
+  })
+  await $.session.start(start)
+  await $.tool.check(prompt('a1', 'tu1'))
+  await $.tool.call(call('a1', 'tu1')).catch(() => {})
+  expect(runs).toBe(1)
+  expect(store.has('wait:sess-1')).toBe(false)
+})

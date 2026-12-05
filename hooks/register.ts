@@ -257,12 +257,14 @@ export const register: Register = (on, options) => {
 
   // a prompt waits on the person from the ask until its call settles; both
   // hooks only watch, the verdict and the call pass unchanged
+  // a failure here must never decide anything: the catch hands back what the
+  // hooks beneath settled to, replayed, so nothing runs twice
   on('tool.check', async ($, e, next) => {
     const result = await next(e)
     const waiter = waiterOf(e, result.decision)
     if (waiter && e.tool_use_id) await update($, asked(s.attention, e.tool_use_id, waiter))
     return result
-  })
+  }).catch(($, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {
     try {
@@ -270,7 +272,7 @@ export const register: Register = (on, options) => {
     } finally {
       if (e.tool_use_id) await update($, settled(s.attention, e.tool_use_id))
     }
-  })
+  }).catch(($, e, next) => next(e))
 
   on('session.end', async ($, e, next) => {
     await update($, emptyAttention())
