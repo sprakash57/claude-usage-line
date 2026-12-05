@@ -28,17 +28,43 @@
 
 ## What you see
 
+A typical line, when everything is fine:
+
 ```
-🟢 5h 6% · 🟢 wk 13% · 🟢 compact 3% · 🟢 cache 97% 58m · 72 skills · 0 mem   all clear
-🟡 5h 72% · resets 01:10 (3h10m) · 🟢 wk 30% · 🟢 compact 12%   a limit needs you: its reset time
-🔴 5h 94% ↑10 · resets 14:30 (47m) · ~3 turns · 🟡 wk 75% · …   red: plus a forecast if reliable
-🟢 compact 6% · $7.40 today                                     API mode, no budget set
-🟢 compact 6% · 🟡 $7.40/$10                                    API mode, with a budget
-⚪ 5h – · ⚪ wk – · 🟢 compact 2%                                no reading yet
-🟢 5h 6% · 🟢 compact 3% · ⚠ 1 session needs you · 🟢 cache 97%   another session waits on you
+🟢 5h 6% · 🟢 wk 13% · 🟢 compact 3% · 🟢 cache 97% 58m · 72 skills · 0 mem
 ```
 
-Each part is explained below.
+Read it left to right:
+
+| Part | What it tells you |
+|---|---|
+| `🟢 5h 6%` | You've used 6% of your 5-hour limit. |
+| `🟢 wk 13%` | You've used 13% of your weekly limit. |
+| `🟢 compact 3%` | The conversation is 3% of the way to auto-compaction. |
+| `🟢 cache 97% 58m` | 97% of your last reply came from the prompt cache, which stays warm for 58 more minutes. Reply within that time to keep turns cheap. |
+| `72 skills · 0 mem` | 72 skills and no memory files are loaded. |
+
+Every number has its own light: 🟢 fine, 🟡 getting close, 🔴 close to the limit, ⚪ no reading yet.
+
+### When something needs your attention
+
+| You see | What it means |
+|---|---|
+| `🟡 5h 72% · resets 01:10 (3h10m)` | A limit is getting close. The line adds when it resets: at 01:10, in 3 hours 10 minutes. |
+| `🔴 5h 94% ↑10 · resets 14:30 (47m) · ~3 turns` | You're close to the limit. `↑10` means you're 10 points ahead of an even pace, so you're using it too fast, and `~3 turns` is roughly how many turns you have left. |
+| `⚠ 1 session needs you` | Another Claude Code session is waiting for you to answer a permission prompt. |
+| `⚪ 5h – · ⚪ wk –` | No reading yet. It fills in after the first reply. |
+
+### With an API key
+
+There are no 5-hour or weekly limits on an API key, so the line shows what you've spent today instead:
+
+| You see | What it means |
+|---|---|
+| `🟢 compact 6% · $7.40 today` | You've spent $7.40 today across all your sessions. |
+| `🟢 compact 6% · 🟡 $7.40/$10` | You've spent $7.40 of a $10 daily budget you set. The light turns amber at 70% and red at 90%. |
+
+Each part is explained in full below.
 
 ## How each part works
 
