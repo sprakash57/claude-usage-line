@@ -222,13 +222,15 @@ All options are optional and have the same defaults as Claude Code. The line app
 - Other connected OpenCode TUIs whose current root session has a pending permission prompt. Subagent prompts count toward their root session; the current session is excluded even when two TUIs view it.
 - The same amber/red alerts, 5-hour pace and turn forecasts as Claude Code.
 
-Other providers' subscription limits, including Claude Pro/Max and ChatGPT plan allowances, are not exposed by OpenCode's usage API and are therefore not guessed. Free/subscription-priced models do not get a pay-per-token bill merely because they report token usage.
+The TUI uses OpenCode's public client to read usage. The server part supplies only a small heartbeat RPC for waiting-session presence; a stale heartbeat expires after 45 seconds. See [Compatibility and limitations](#compatibility-and-limitations) for API and provider constraints.
 
-The TUI uses OpenCode's public client to read usage. The context-usage endpoint is experimental in v2.6.5 and may change; conversion is isolated in `opencode/readings.ts`. The server part supplies only a small heartbeat RPC for waiting-session presence. A stale heartbeat expires after 45 seconds.
+## Compatibility and limitations
 
-## Notes
-
-Works in the Claude Code terminal and the VS Code extension; other surfaces are untested. Built on Claude Code's early-access plugin hooks API, which may change between releases.
+- **Claude Code:** works in the terminal and VS Code extension. The plugin uses Claude Code's early-access hooks API, which may change between releases; other Claude surfaces are untested.
+- **OpenCode:** requires v2.6.5 or later and runs in the terminal UI. Load this checkout locally; it is not published as an npm package.
+- **Experimental APIs:** OpenCode's context-usage endpoint may change. Its response conversion is isolated in `opencode/readings.ts`.
+- **Provider limits:** OpenCode Go and selected Console budgets are supported. Other providers' subscription allowances, including Claude Pro/Max and ChatGPT plans, are unavailable through OpenCode and are not estimated.
+- **Costs:** pay-per-token totals are local estimates from the connected Claude Code or OpenCode server, not provider invoices. Free and subscription-priced models are not assigned a token bill merely because they report usage.
 
 ## Contributing
 
