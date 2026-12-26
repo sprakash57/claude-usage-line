@@ -182,9 +182,55 @@ From a shell:
 claude plugin install usage-line --marketplace sprakash57/claude-usage-line
 ```
 
-## Notes
+## OpenCode (v2)
 
-Works in the Claude Code terminal and the VS Code extension; other surfaces are untested. Built on Claude Code's early-access plugin hooks API, which may change between releases.
+The repository also contains a native OpenCode v2 plugin. It reuses the traffic-light calculations and formatter above; the Claude Code hooks and installation remain separate.
+
+### Install for OpenCode
+
+Install the development dependencies once with `bun install`, then load this checkout from `~/.config/opencode/opencode.jsonc` (or a project's `opencode.jsonc`):
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    {
+      "package": "/absolute/path/to/claude-usage-line",
+      "options": {
+        "amberPct": 70,
+        "redPct": 90,
+        "compactAmberPct": 80,
+        "compactRedPct": 95,
+        "dailyBudgetUsd": 10,
+        "alerts": "once",
+        "cacheTtlMin": 5
+      }
+    }
+  ]
+}
+```
+
+All options are optional and have the same defaults as Claude Code. The line appears in the prompt footer, including when a session is already selected at startup. Configuration changes are watched by OpenCode; use `/reload` to force a reload if needed. This repository remains a private, locally loaded package, not an npm release.
+
+### What is supported
+
+- Context use relative to OpenCode's actual auto-compaction threshold.
+- Last-response cache hit rate, with a countdown only when `cacheTtlMin` or the selected model/provider's `cache.ttl` supplies a lifetime.
+- Loaded skills and instruction files (`mem` means instruction files here).
+- OpenCode Go's 5-hour, weekly and monthly limits, plus applicable selected Console budgets.
+- Daily estimated cost for models with positive catalog input/output prices. This is a local token-price estimate, not a provider invoice, and covers the connected OpenCode server only.
+- Other connected OpenCode TUIs whose current root session has a pending permission prompt. Subagent prompts count toward their root session; the current session is excluded even when two TUIs view it.
+- The same amber/red alerts, 5-hour pace and turn forecasts as Claude Code.
+
+The TUI uses OpenCode's public client to read usage. The server part supplies only a small heartbeat RPC for waiting-session presence; a stale heartbeat expires after 45 seconds. See [Compatibility and limitations](#compatibility-and-limitations) for API and provider constraints.
+
+## Compatibility and limitations
+
+- **Claude Code:** works in the terminal and VS Code extension. The plugin uses Claude Code's early-access hooks API, which may change between releases; other Claude surfaces are untested.
+- **OpenCode:** requires v2.6.5 or later and runs in the terminal UI. Load this checkout locally; it is not published as an npm package.
+- **Experimental APIs:** OpenCode's context-usage endpoint may change. Its response conversion is isolated in `opencode/readings.ts`.
+- **Provider limits:** OpenCode Go and selected Console budgets are supported. Other providers' subscription allowances, including Claude Pro/Max and ChatGPT plans, are unavailable through OpenCode and are not estimated.
+- **Costs:** pay-per-token totals are local estimates from the connected Claude Code or OpenCode server, not provider invoices. Free and subscription-priced models are not assigned a token bill merely because they report usage.
 
 ## Contributing
 

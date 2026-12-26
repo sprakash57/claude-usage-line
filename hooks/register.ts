@@ -1,5 +1,6 @@
-import type { EngineInterface, PluginOptions, Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 import { check, emptyAlerts } from './lib/alerts'
+import { readConfig } from './lib/config'
 import {
   agentEnded,
   asked,
@@ -25,21 +26,6 @@ const REFRESH_MS = 60_000
 const HEARTBEAT_MS = 15_000
 // how often a session looks for others waiting on the person
 const WATCH_MS = 5_000
-
-const num = (v: unknown, fallback?: number) => {
-  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN
-  return Number.isFinite(n) ? n : fallback
-}
-
-export const readConfig = (o: PluginOptions): Config => ({
-  amberPct: num(o.amberPct, DEFAULTS.amberPct)!,
-  redPct: num(o.redPct, DEFAULTS.redPct)!,
-  compactAmberPct: num(o.compactAmberPct, DEFAULTS.compactAmberPct)!,
-  compactRedPct: num(o.compactRedPct, DEFAULTS.compactRedPct)!,
-  dailyBudgetUsd: num(o.dailyBudgetUsd),
-  alerts: o.alerts === 'off' || o.alerts === 'every' ? o.alerts : DEFAULTS.alerts,
-  cacheTtlMin: num(o.cacheTtlMin),
-})
 
 // what one load of the module remembers between draws; `register` starts it over
 const fresh = (config: Config) => ({
