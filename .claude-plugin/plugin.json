@@ -1,6 +1,6 @@
 {
   "name": "usage-line",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Status line with a traffic light per limit: 5h, weekly, compaction, spend, prompt cache, plus skills and memory loaded, and other sessions waiting on you",
   "author": {
     "name": "sprakash57"
