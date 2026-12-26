@@ -1,7 +1,7 @@
 import { WINDOW_MS, elapsedPct, paceDelta } from './pace'
 
 export type Level = 'unknown' | 'green' | 'amber' | 'red'
-export type WallId = 'compact' | 'five_hour' | 'spend_limit' | 'daily' | 'seven_day'
+export type WallId = 'compact' | 'five_hour' | 'spend_limit' | 'daily' | 'seven_day' | 'monthly'
 export type Mode = 'unknown' | 'subscription' | 'api'
 
 export type Config = {
@@ -53,7 +53,7 @@ export type Verdict = {
 const RANK: Record<Level, number> = { unknown: 0, green: 1, amber: 2, red: 3 }
 
 // most urgent first: compaction lands within the turn, the week within days
-const URGENCY: WallId[] = ['compact', 'five_hour', 'spend_limit', 'daily', 'seven_day']
+const URGENCY: WallId[] = ['compact', 'five_hour', 'spend_limit', 'daily', 'seven_day', 'monthly']
 
 export const worse = (a: Level, b: Level) => RANK[b] > RANK[a]
 
@@ -67,7 +67,7 @@ const parseTime = (iso: string | undefined) => {
 
 const rateWall = (l: Readings['rateLimits'][number], c: Config, now: number): Wall | undefined => {
   const id = l.kind as WallId
-  if (id !== 'five_hour' && id !== 'seven_day' && id !== 'spend_limit') return undefined
+  if (id !== 'five_hour' && id !== 'seven_day' && id !== 'spend_limit' && id !== 'monthly') return undefined
   const resetsAt = parseTime(l.resetsAt)
   const windowMs = WINDOW_MS[id]
   const pace = resetsAt !== undefined && windowMs ? paceDelta(l.percentUsed, resetsAt, windowMs, now) : undefined

@@ -8,6 +8,7 @@ const LABEL: Record<WallId, string> = {
   spend_limit: 'spend',
   daily: 'today',
   seven_day: 'wk',
+  monthly: 'mo',
 }
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MINUTE = 60_000
@@ -36,8 +37,8 @@ export const resets = (at: number | undefined, now: number) => {
     : ` · resets ${DAYS[d.getDay()]} ${clock(d)}`
 }
 
-// the week isn't spent evenly (nights, weekends), so its pace is never drawn
-const paceOf = (w: Wall) => (w.id === 'seven_day' ? '' : pace(w.pace))
+// longer windows aren't spent evenly (nights, weekends), so their pace is never drawn
+const paceOf = (w: Wall) => (w.id === 'seven_day' || w.id === 'monthly' ? '' : pace(w.pace))
 
 // one wall as the line names it: `5h 94% ↑12 · resets 14:30 (47m)`
 export const wallText = (w: Wall, now: number) =>
@@ -46,7 +47,7 @@ export const wallText = (w: Wall, now: number) =>
     : `${LABEL[w.id]} ${pct(w.value)}${paceOf(w)}${resets(w.resetsAt, now)}`
 
 // a fixed order, so each number is always in the same place
-const ORDER: WallId[] = ['five_hour', 'seven_day', 'spend_limit', 'compact', 'daily']
+const ORDER: WallId[] = ['five_hour', 'seven_day', 'monthly', 'spend_limit', 'compact', 'daily']
 
 // one number with its own light; the named wall alone adds its reset and forecast
 const item = (w: Wall, now: number, named: boolean, turns?: number) => {
